@@ -12,7 +12,7 @@
 
 3. 数値精度ルール（厳密 FP32 vs 凍結 L0 感覚器 fp16）
 - 世界モデル（JEPA×CfC）・離散 Social POMDP・EFE計算・内受容推論では **float32** を強制し、TF32 を明示無効化する（`fp32_precision="ieee"`）。
-- 凍結した L0 感覚器（`facebook/dinov2-small`, `intfloat/multilingual-e5-small`）の推論のみ `float16` を許容し、出力埋め込みは即座に `float32` へ変換して脳コアへ渡す。
+- 凍結した L0 感覚器（`google/siglip2-base-patch16-224`, `cl-nagoya/ruri-v3-130m`）の推論のみ `float16` を許容し、出力埋め込みは即座に `float32` へ変換して脳コアへ渡す。
 
 4. SSD 保護・記憶データの強靭さ
 - 自動チェックポイント保存は 30〜60 分間隔（デフォルト 45 分）および終了時のみとし、毎分の SSD 書き込みを禁止する。
@@ -21,3 +21,4 @@
 
 5. ハルシネーション防止
 - 未確認のモデル名・API引数・実験数値を推測せず、必ず実機コマンドで確認すること。
+- リポジトリ全体の作業スコープおよび Git / GitHub 運用ルール（公開リポジトリと非公開 `state/` リポジトリの分離など）は [../GEMINI.md](../GEMINI.md) に従うこと。
