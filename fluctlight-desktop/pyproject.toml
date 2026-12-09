@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fluctlight-desktop"
+version = "0.1.0"
+description = "Mini-Fluctlight Desktop (MVF-Desktop): Non-LLM autonomous desktop resident AI agent"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch",
+    "ncps",
+    "torch-hd",
+    "PySide6",
+    "mss",
+    "pillow",
+    "numpy",
+    "pyyaml",
+    "requests",
+    "transformers",
+    "safetensors",
+    "sentencepiece",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fluctlight_desktop"]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu126" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

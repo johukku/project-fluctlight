@@ -1,0 +1,2 @@
+ts,seeds,mse_fast,mse_hjepa,bpc_auroc,imp_cos,repair_ratio,elig_align,unbind_sim,cf_shift,peak_vram_mb,elapsed_s
+1796815140,10,0.01467,0.01417,0.9736,0.7713,1.0,1.0,0.5796,0.7989,71.2,25.94

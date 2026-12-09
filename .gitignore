@@ -1,0 +1,29 @@
+# Python / virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local env
+.env
+.env.*
+*.pem
+*.key
+
+# External cloned repository (tracked upstream separately)
+gemini-desktop-commander-mcp/
+
+# Runtime state, learned weights, personal logs (tracked in separate private backup repo)
+fluctlight-desktop/state/
+*.pt
+*.pt.bak*
+*.pth
+*.ckpt
+
+# OS / Editor files
+.DS_Store
+Thumbs.db

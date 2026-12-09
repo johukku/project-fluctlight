@@ -1,0 +1,259 @@
+runtime:
+  device: "cuda"
+  seed: 42
+  tick_interval_sec: 1.5
+  autosave_interval_sec: 2700
+  state_path: "state/fluctlight_state.pt"
+  metrics_path: "state/metrics.jsonl"
+  max_backup_generations: 2
+  metrics_window_ticks: 40          # 40 tick (~60s) ごとに1行の集計行（毎tick書き込まない）
+  metrics_flush_rows: 15            # RAMに15行たまるか
+  metrics_flush_interval_sec: 900   # 15分ごとに追記（SSD保護）
+  speech_feedback_window_sec: 120   # 自発発話のあと何秒以内の返信を「受容」とみなすか
+
+sensors:
+  grid_cols: 4
+  grid_rows: 3
+  peripheral_size: 224
+  fovea_size: 224
+  monitor_index: 1
+  vision_model: "google/siglip2-base-patch16-224"   # v3.5: 視覚網膜（視覚塔のみ fp16、VRAM 185MB 実測）
+  text_model: "cl-nagoya/ruri-v3-130m"              # v3.5: 日本語文埋め込み（fp16、VRAM 256MB 実測）
+  use_fp16_encoders: true
+  # v4.0 Phase 1: Zero-VRAM Semantic Atlas & Spatial Salience
+  atlas_path: "state/semantic_atlas_v6.pt"
+  atlas_enabled: true
+  atlas_temperature: 0.07
+  atlas_ridge_lambda: 0.01
+  salience_alpha_entropy: 0.45
+  salience_alpha_pred_err: 0.35
+  salience_alpha_goal: 0.20
+  salience_ior_beta: 0.65
+  salience_ior_decay: 0.72
+
+world_model:
+  vis_dim: 768                      # SigLIP 2 base の画像埋め込み次元（実測）
+  text_dim: 512                     # ruri-v3-130m の次元（70m なら 384）
+  intero_dim: 4
+  action_dim: 8
+  patch_proj_dim: 32
+  cfc_input_dim: 128
+  cfc_units: 96
+  belief_dim: 64
+  ensemble_size: 5
+  online_lr: 0.0015
+  nap_lr: 0.001
+  nap_weight_decay: 0.0001
+  sigreg_weight: 0.35
+  ring_buffer_size: 2048
+  nap_idle_trigger_sec: 45.0
+  nap_batch_size: 32
+  nap_steps: 12
+  dream_horizon: 3
+  dream_policy: "act_then_quiet"    # act_then_quiet | repeat
+  nap_mode: "adamw"                 # adamw (BP固定化ベースライン) | local (予測符号化の局所則・BPなし)
+  nap_local_lr: 0.01
+  nap_local_infer_steps: 20
+  nap_local_eta_x: 0.1
+  # v3.0 小データ昼寝ガード: バッファの多様性（実効状態数 n_eff・平均コサイン距離）が低いと
+  # ステップ数と学習率を自動で下げ、SIGReg を強める。昼寝後に std(b) < 0.05 なら修復、だめなら巻き戻し
+  nap_neff_target: 3.0
+  nap_dist_target: 0.03
+  nap_std_floor: 0.05
+  nap_repair_steps: 40
+  # v3.0 行動結果モデル（L1.5）: 行動のあと数 tick〜ユーザーの反応までの結果を学習
+  outcome_horizon_ticks: 4
+  outcome_lr: 0.003
+  outcome_conf_n0: 6.0              # 信頼度 = n / (n + n0)
+  dream_conf_n0: 60.0               # 世界モデルの夢を EFE に効かせる信頼度 = 学習step / (step + n0)
+  # v3.5 適応的思考時間: 驚き（予測誤差 z とアンサンブル不一致 z の大きい方）が高いときだけ熟考する
+  think_z_on: 1.5                   # この驚きから熟考を始める
+  think_z_step: 1.0                 # 驚きがこれだけ増えるごとに深さ +1
+  think_max_depth: 4                # 深さ d では夢を dream_horizon×d 手先まで、メンバーごとの軌道で見る
+  think_halt_margin: 0.1            # 2 つの深さで同じ行動が選ばれ、2 位との確率差がこれ以上なら打ち切る
+  # v4.0 Phase 2: CfC チャンク学習（L=8）＆不規則 dt
+  cfc_online_lr_scale: 0.25
+  cfc_grad_clip: 0.5
+  min_dt: 0.05
+  max_dt: 30.0
+  nap_chunk_len: 8
+  nap_chunk_batch: 16
+
+hierarchical_cfc:
+  enabled: true
+  slow_units: 64
+  slow_dim: 32
+  tau_slow: 24.0
+  alpha_event: 0.65
+  alpha_max: 0.80
+  event_w_app: 2.4
+  event_w_vfe: 1.1
+  event_w_delta: 1.0
+  event_theta: 1.4
+  event_beta: 1.2
+  long_horizon_ticks: 30
+  long_head_lr: 0.001
+  sigreg_weight: 0.25
+  ctm_sync_decay: 0.35
+  ctm_align_weight: 0.55
+  rho_halt: 0.82
+  flow_struggle_window: 20
+  flow_struggle_ema: 0.25
+  slow_std_floor: 0.04
+  slow_eff_rank_floor: 4.0
+  collapse_history_len: 32
+  snapshot_interval_ticks: 10
+
+homeostasis:
+  tau_arousal: 45.0
+  tau_curiosity: 180.0
+  tau_fatigue: 300.0
+  tau_stability: 90.0
+  sleep_fatigue_tau: 3600.0
+  sleep_arousal_tau: 1800.0
+  max_sleep_hours: 24.0
+  tau_valence: 60.0
+  max_prior_weight: 0.6             # 世界モデルの内受容予測（トップダウン）に置く信頼の上限
+  setpoint_arousal: 0.40            # 内受容の選好（C_intero）
+  setpoint_curiosity: 0.50
+  setpoint_fatigue: 0.10
+  setpoint_stability: 0.80
+
+memory:
+  hdc_dim: 10000
+  max_episodes: 2000
+  write_novelty_threshold: 0.32
+  write_vfe_z_threshold: 1.4
+  consolidation_merge_sim: 0.85
+  sequence_chain_weight: 0.22
+  # v3.5 教わった画面の概念（SigLIP 2 の 4x3 区画鍵 ↔ ユーザーの説明 ruri-v3）
+  # 再認の閾値は観測から適応（同じアプリ・同じ窓の連続フレーム＝同じ画面、アプリ切替前後＝別画面）。
+  # 事前分布 [平均, 標準偏差] はこの PC の実ウィンドウでの実測（同じ画面の編集 0.93 / 別アプリ 0.61）
+  concept_prior_same: [0.93, 0.035]
+  concept_prior_diff: [0.61, 0.07]
+  concept_warmup_ticks: 200         # 起動から約 5 分は画面について質問しない（1.5 秒/tick）
+  concept_dwell_scale_ticks: 20.0   # 一度通り過ぎただけの画面より、滞在・再訪した画面を尋ねる
+  concept_reask_after_sec: 1800.0   # 断られた／無視された画面は 30 分は尋ねない
+  recall_answer_min_sim: 0.85       # 「覚えてる？」に答えてよい記憶の ruri-v3 類似度（実測: 関係あり 最小0.858 / 無関係 最大0.838）
+  concept_answer_window_sec: 180.0
+  max_concepts: 256
+
+social_pomdp:
+  gamma: 4.5
+  epistemic_weight: 1.2
+  pragmatic_weight: 1.0
+  speak_cooldown_sec: 75.0
+  saccade_cooldown_sec: 6.0
+  idle_busy_threshold_sec: 3.0
+  pa_lr: 0.35
+  c_lr: 0.08
+  latent_epistemic_weight: 0.6      # L1 ドリーム不確実性を EFE 認識項へ足す重み
+  intero_pragmatic_weight: 2.0      # L1 ドリーム予測内受容を EFE 実用項へ足す重み
+  interrupt_cost_init: 0.75         # 「作業中に話しかけるコスト」（学習で増減）
+  interrupt_cost_lr: 0.15
+  # v3.0 EFE への L1 の入り方（正規化後）
+  latent_gain: 10.0                 # 夢の認識的価値 (ep_u - ep_quiet)/ep_quiet の倍率
+  outcome_value_weight: 1.0         # 学習した行動結果の効用（実用項）
+  outcome_epistemic_weight: 0.3     # 結果モデルのアンサンブル不一致（認識項）
+  concept_ask_weight: 1.6           # 未知の画面を尋ねる認識的価値
+  ask_concept_min_unknown: 0.35
+  ask_concept_min_readiness: 0.5    # 質問の準備度（ウォームアップ × 再訪見込み）の下限
+  outcome_w_valence: 1.5
+  outcome_w_fatigue: -1.0
+  outcome_w_info: 0.8
+  # v4.0 Phase 1: Look-Before-Speak EFE ゲート
+  look_before_speak_enabled: true
+  fovea_verify_window_ticks: 3
+  look_before_speak_min_unknown: 0.45
+  look_before_speak_bonus: 1.60
+  look_before_speak_speech_penalty: 0.80
+  # v4.0 Phase 2: Flow / Struggle 動的割り込みコスト
+  interrupt_flow_gain: 1.6
+  interrupt_struggle_relief: 0.85
+  interrupt_flow_bias: 1.8
+  flow_protect_threshold: 0.55
+  struggle_assist_threshold: 0.60
+  interrupt_cost_min: 0.05
+  interrupt_cost_max: 5.0
+
+gwt:
+  num_slots: 8
+  ignition_threshold: 0.22
+  top_k: 2
+
+voice:
+  enabled: true
+  backend: "auto"  # auto | ollama | openai_compat | proto_only
+  ollama_url: "http://127.0.0.1:11434"
+  openai_url: "http://127.0.0.1:8080/v1"
+  model: "qwen3-vl:8b-instruct"   # v4.1: 8B 固定（ollama.com/library/qwen3-vl/tags）
+  timeout_sec: 40.0
+  persona_name: "Fluctlight"
+  intent_extraction: "auto"         # auto (VLM JSON → 日本語ルール＋E5) | rules
+  guard_enabled: true               # 言語皮質の出力を ruri-v3 で検閲（v3.5: 節ごと）
+  # 較正（v3.0 の実 VLM 出力＋ t14 の 24 文・ruri-v3-130m）: 正しい発話の節の支持 z は最小 3.63、
+  # 捏造の節は 0.45〜2.65。どの節も 事実 か 決定済み発話行為の原型 のどちらかに z ≥ 3.0 で支えられること
+  guard_min_grounding: 3.0
+  guard_min_act_margin: -0.02       # 決定済み発話行為（と互換の行為）への類似度マージンの下限
+  guard_promise_margin: 0.06        # 汎用の「できない操作の約束」分類器（約束例 − 非約束例）の閾値
+  guard_memory_claim_margin: 0.06   # 汎用の「記憶の主張」分類器の閾値
+  guard_context_margin: 0.0         # 断る場面の「引き受け」/ 記憶なしの場面の「覚えてる」判定の閾値
+  # v4.0 Phase 1: Speech-Act Planner & 2段ファイアウォール
+  speech_planner_enabled: true
+  guard_trap_margin: 0.08
+  guard_premise_min_sim: 0.85
+  guard_parrot_max_score: 0.78
+  guard_novel_min_norm: 0.35
+  # v4.1: 自発吹き出し vs チャット対話の枠分離・温度使い分け
+  spontaneous_max_chars: 120
+  spontaneous_max_tokens: 200
+  dialogue_max_chars: 220
+  dialogue_max_tokens: 340
+  temp_strict: 0.25
+  temp_conversational: 0.65
+  num_ctx: 2048                     # v4.1: 8B 100% GPU常駐の最適化（RTX 3060 Ti 8GBでBrain L0と共存）
+  keep_alive: "10m"                 # 10 分使わなければ Ollama がモデルを降ろす。「おやすみ」で即降ろす
+  max_runner_ram_mb: 6144           # Ollama の llama-server 常駐上限（8B use_mmap=true 実測WS ~4973 MB + 余裕）
+
+ui:
+  orb_size: 92
+  show_gaze_reticle: true
+  bubble_duration_sec: 9.0
+  start_hud_open: false
+
+# v4.0 Phase 3: Bidirectional Predictive Coding (bPC)
+bpc:
+  enabled: true
+  hidden_dim: 256
+  relax_steps: 24
+  relax_lr: 0.14
+  weight_lr: 0.035
+  pi_obs: 1.0
+  pi_belief: 1.5
+  lambda_lat: 0.08
+  holdout_size: 64
+
+# v4.0 Phase 3: Continuous-Time Three-Factor Eligibility Trace
+eligibility:
+  enabled: true
+  tau_sec: 12.0
+  eta_3f: 0.015
+  mod_threshold: 0.02
+  trace_clip: 5.0
+
+# v4.0 Phase 3: Pessimistic LCB Counterfactual Nap
+counterfactual:
+  enabled: true
+  batch_size: 16
+  horizon: 4
+  min_samples: 5
+  min_confidence: 0.45
+  lcb_z: 1.0
+  habit_lr: 0.25
+
+# v4.0 Phase 3: Shared-Projection HDC Causal & Self-Competence Graph
+causal_graph:
+  enabled: true
+  max_edges: 512
+  max_competence_clusters: 64
+  ema_alpha: 0.15
