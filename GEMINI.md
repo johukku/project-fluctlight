@@ -5,17 +5,28 @@
 
 ---
 
-## 1. 作業スコープとディレクトリ境界
+## 1. 作業スコープとディレクトリ境界（趣味 vs 研究実験の厳密分離）
 
-- **主な編集対象**: `C:\AI\fluctlight-desktop\` 配下（およびユーザーから明示指定されたドキュメント）
-- **触らない領域**:
+本プロジェクトでは **「趣味（デスクトップ常駐アプリ）」** と **「本丸の研究・実験（非LLM・ボトムアップ知能・人工生命）」** を完全に切り分けて運用する。依頼内容に応じて作業場所を厳密に使い分けること。
+
+| 依頼の種類 | 作業・編集対象フォルダ | 使うべき実行環境 | 触ってはいけない側 |
+|---|---|---|---|
+| **趣味タスク**（`fluctlight-desktop` の UI・会話・脳コア改修） | `C:\AI\fluctlight-desktop\` 配下 | Windows ネイティブ（`uv run`） | WSL2 `~/research/fluctlight-lab/` には触らない |
+| **研究・実験タスク**（非LLM・能動的推論・PC・SNN・ALife・世界モデルの実験） | WSL2 ネイティブ `~/research/fluctlight-lab/`（`wsl -d Ubuntu-24.04` 経由） | `scripts/run_jax.sh`（JAX）または `scripts/run_torch.sh`（PyTorch） | `C:\AI\fluctlight-desktop\` には一切触らない |
+
+- **領域が曖昧なときの確認ルール**: ユーザーの指示が「趣味側」か「研究実験側」か文脈から確定できない場合は、勝手に決め打ちせず編集・実行前に必ず確認する。
+- **WSL2 ネイティブ徹底・環境分離**:
+  - 研究実験側では `/mnt/c/` 配下での実行を禁止し、必ず `~/research/fluctlight-lab/` 内で作業する。
+  - JAX 系（`envs/jax`）と PyTorch 系（`envs/torch`）を絶対に混在させない（必ず `run_jax.sh` / `run_torch.sh` を経由し、`XLA_PYTHON_CLIENT_PREALLOCATE=false` 等を自動適用する）。
+  - 研究実験タスク時は WSL2 側の `~/research/fluctlight-lab/AGENTS.md`（`--dry-run`、厳密FP32、`runs/registry.csv` 記録）も合わせて遵守し、実行前に `nvidia-smi` で常駐 `fluctlight-desktop` や Ollama と VRAM が競合していないか確認する。
+- **共通で触らない・保護する領域**:
   - `C:\AI\gemini-desktop-commander-mcp\`（MCP インフラ自体）
-  - WSL2 側 `~/research/fluctlight-lab/`（明示的な指示がある場合のみ）
   - `C:\AI\fluctlight-desktop\state\` 内の実運用セーブデータ（`--dry-run` やテストで上書き禁止）
 - **恒久ドキュメントの参照先**:
   - 全体構成・運用: [README.md](README.md)
   - 研究ハンドブック・理論・評価基準: [docs/RESEARCH_HANDBOOK.md](docs/RESEARCH_HANDBOOK.md)
-  - デスクトップアプリ詳細・制約: [fluctlight-desktop/AGENTS.md](fluctlight-desktop/AGENTS.md) / [fluctlight-desktop/README.md](fluctlight-desktop/README.md)
+  - 趣味アプリ詳細・制約: [fluctlight-desktop/AGENTS.md](fluctlight-desktop/AGENTS.md) / [fluctlight-desktop/README.md](fluctlight-desktop/README.md)
+  - 研究ラボ詳細・制約: WSL2 `~/research/fluctlight-lab/AGENTS.md`
 
 ---
 

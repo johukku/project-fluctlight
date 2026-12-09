@@ -29,6 +29,20 @@ C:\AI\                                # [Public] johukku/project-fluctlight
 
 ---
 
+## 作業領域の使い分け（趣味 vs 本丸研究）
+
+**趣味のデスクトップアプリ開発**と、**非LLM・ボトムアップ知能／人工生命の本丸実験**は、コード・依存環境・実験ログを完全に切り離して運用します。
+
+| 区分 | 作業フォルダ / 実行環境 | 用途・テーマ | 実行コマンド例 |
+|---|---|---|---|
+| **趣味（画面常駐エージェント）** | `C:\AI\fluctlight-desktop\`<br>（Windows ネイティブ / `uv`） | デスクトップ常駐エージェント（v4.1）の開発・会話改善・UI・日常稼働 | `cd C:\AI\fluctlight-desktop` → `uv run python ...` |
+| **本丸の研究・実験（非LLM / ALife）** | WSL2 `~/research/fluctlight-lab/`<br>（Ubuntu 24.04 / JAX・PyTorch分離） | 恒常性×局所学習の自律生命体（ルートB）およびALife創発（ルートA）の研究実験 | `~/research/fluctlight-lab/scripts/run_jax.sh ...`<br>`~/research/fluctlight-lab/scripts/run_torch.sh ...` |
+
+- **排他・混在禁止ルール**：趣味側のコードや `.venv` に研究ラボの実験を混ぜない（逆も同様）。
+- **VRAM 競合防止**：RTX 3060 Ti (8GB) を共有するため、WSL2 側で研究ラボの GPU 実験を回す前には `fluctlight-desktop`（および Ollama）を停止して VRAM を空ける。
+
+---
+
 ## 協働体制（役割分担）
 
 | 担当 | 主な役割 |
